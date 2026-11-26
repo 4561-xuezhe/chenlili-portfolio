@@ -541,8 +541,15 @@
        4/5 的 cover 要砍掉 30% 高度，按边缘能量检测核过——头和脚会同时被切掉。
        3/5 的 cover 只砍掉顶部 7% 的纯背景，主体完整。换图请重新核一遍比例。 */
     aspect-ratio:3/5;
-    background:var(--line);
+    /* 600 字节的内联模糊图打底：慢网下人像区域立刻有内容，
+       而不是等 90KB 的正文图下载完才从一片空色板里跳出来。
+       裁剪参数与下面 img 的 cover / center bottom 对齐。 */
+    background:
+      var(--line)
+      url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABIMDRANCxIQDhAUExIVGywdGxgYGzYnKSAsQDlEQz85Pj1HUGZXR0thTT0+WXlaYWltcnNyRVV9hnxvhWZwcm7/2wBDARMUFBsXGzQdHTRuST5Jbm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm7/wAARCAArABgDASIAAhEBAxEB/8QAGgAAAgMBAQAAAAAAAAAAAAAAAAUCAwQBBv/EACEQAAICAQQCAwAAAAAAAAAAAAECAAMRBBITITFBBTJR/8QAFgEBAQEAAAAAAAAAAAAAAAAAAQMC/8QAGBEBAQEBAQAAAAAAAAAAAAAAAQIAERL/2gAMAwEAAhEDEQA/ALwn7K1tRruMEZl9qniYDziK9PpiCzljuBmF1A7mT14hJoCawT5hHGm3Q78TK202EAYzNdoIWKb7il+R6kbUrXiRnNUBC4MJzTWi2sH3CUl6aVHHQ1GoYVHCnMTtvstyVM9LsUjsCQ4a8/QQqeu1N+dg+Orc9HIEI1RVUdACESAMVau//9k=")
+      center bottom/cover no-repeat;
   }
+  .about-figure picture{display:block;width:100%;height:100%;}
   .about-figure img{
     width:100%;height:100%;object-fit:cover;
     /* 被裁的那 7% 全部取自顶部空白，所以要贴底对齐；居中会上下各切一半，切到头。 */
@@ -575,7 +582,12 @@
   .cta{
     position:relative;
     padding:140px 0 120px;
-    background:linear-gradient(180deg,var(--dark-2),var(--dark));
+    /* 底图未加载时的第二层保险：466 字节的内联模糊雪山，
+       位置与 .cta-art 的 center 22% 对齐，正文图就位后会被它盖住。 */
+    background:
+      url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABIMDRANCxIQDhAUExIVGywdGxgYGzYnKSAsQDlEQz85Pj1HUGZXR0thTT0+WXlaYWltcnNyRVV9hnxvhWZwcm7/2wBDARMUFBsXGzQdHTRuST5Jbm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm7/wAARCAAQABgDASIAAhEBAxEB/8QAGQAAAgMBAAAAAAAAAAAAAAAAAAIBAwQG/8QAHRAAAgMAAgMAAAAAAAAAAAAAAAECAxIRIRQxUf/EABUBAQEAAAAAAAAAAAAAAAAAAAEC/8QAFxEBAQEBAAAAAAAAAAAAAAAAAQARAv/aAAwDAQACEQMRAD8A4zLJw/g8LIp9ov8AKrUeMFZzTrZXBr2A1tu30uABSTb/2Q==")
+      center 22%/cover no-repeat,
+      linear-gradient(180deg,var(--dark-2),var(--dark));
     color:var(--on-dark);
     overflow:hidden;
   }
@@ -584,6 +596,9 @@
   .cta-art{
     position:absolute;inset:0;z-index:1;
     background-image:url(media/cta-snow.jpg);
+    /* WebP 只有 76KB（JPEG 兜底 170KB）；不支持 image-set 的浏览器会
+       丢掉这一行，继续用上面的 JPEG。 */
+    background-image:image-set(url(media/cta-snow.webp) type("image/webp") 1x);
     background-size:cover;
     background-position:center 22%;
     background-repeat:no-repeat;
@@ -622,6 +637,7 @@
   .footer-art{
     position:absolute;inset:0;z-index:0;
     background-image:url(media/cta-snow.jpg);
+    background-image:image-set(url(media/cta-snow.webp) type("image/webp") 1x);
     background-size:cover;
     background-position:center 88%;
     background-repeat:no-repeat;
@@ -1174,10 +1190,14 @@
         <p>我始终相信，好的设计首先是清晰的：它让信息被准确传达，让品牌被记住。少一点装饰，多一点克制，这是我判断一份设计好坏的标准。</p>
       </div>
       <div class="about-figure reveal" style="--d:120ms">
-        <!-- 加载成功前保持透明（见 .about-figure img 规则）：网速慢、请求挂起或直接
-             失败时，只露出 .about-figure 那层 --line 底色板，不会出现破图图标和 alt
-             文字。源片 1248×2240 PNG 3.1MB，已压成 media/about-portrait.jpg 315KB。 -->
-        <img src="media/about-portrait.jpg" alt="陈丽丽肖像" loading="lazy" decoding="async" onload="this.classList.add('is-loaded')" />
+        <!-- 三层递进：.about-figure 的内联模糊图（600B，立刻可见）→ WebP 87KB →
+            JPEG 179KB 兜底。正文图加载完成后才淡入，所以网速慢、请求挂起或失败时
+            也是有内容的底图，不会出现空色板、破图图标或 alt 文字。
+            源片 1248×2240 PNG 3.1MB。 -->
+        <picture>
+          <source srcset="media/about-portrait.webp" type="image/webp" />
+          <img src="media/about-portrait.jpg" alt="陈丽丽肖像" width="1026" height="1841" loading="lazy" decoding="async" onload="this.classList.add('is-loaded')" />
+        </picture>
       </div>
     </div>
 
